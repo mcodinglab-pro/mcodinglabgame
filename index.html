@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>엠코딩랩 어드벤처 - 코딩 탐험 RPG</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Galmuri11&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#0a0a18;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:'Press Start 2P','Galmuri11',monospace;overflow:hidden;}
+  body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.06) 2px,rgba(0,0,0,0.06) 4px);pointer-events:none;z-index:1000;}
+  #game-wrapper{position:relative;border:4px solid #fff;border-radius:4px;box-shadow:0 0 30px rgba(0,180,255,0.4),0 0 60px rgba(0,180,255,0.2),inset 0 0 30px rgba(0,0,0,0.5);background:#000;}
+  canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;}
+  #dialog-box{display:none;position:absolute;bottom:12px;left:12px;right:12px;background:#000;border:3px solid #fff;border-radius:6px;padding:16px 20px;color:#fff;font-size:11px;line-height:1.8;z-index:100;min-height:80px;}
+  #dialog-box .speaker{color:#00e0ff;margin-bottom:6px;font-size:10px;}
+  #dialog-box .text{color:#fff;font-size:10px;}
+  #dialog-box .prompt{color:#888;font-size:8px;margin-top:8px;animation:blink 1s infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+  #hud{position:absolute;top:6px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;z-index:50;pointer-events:none;}
+  .hud-left,.hud-right{display:flex;flex-direction:column;gap:3px;}
+  .hud-item{color:#fff;font-size:7px;text-shadow:1px 1px 0 #000,-1px -1px 0 #000;white-space:nowrap;}
+  .hp-bar{display:inline-block;width:60px;height:7px;background:#333;border:1px solid #fff;border-radius:2px;overflow:hidden;vertical-align:middle;margin-left:3px;}
+  .hp-fill{height:100%;background:#00e0ff;transition:width 0.3s;}
+  .xp-bar{display:inline-block;width:60px;height:5px;background:#333;border:1px solid #888;border-radius:2px;overflow:hidden;vertical-align:middle;margin-left:3px;}
+  .xp-fill{height:100%;background:#ffcc00;transition:width 0.3s;}
+  #buff-bar{position:absolute;top:42px;left:10px;z-index:50;pointer-events:none;}
+  #inventory-panel{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,20,0.97);border:3px solid #00e0ff;border-radius:8px;padding:16px;color:#fff;z-index:300;width:380px;max-height:420px;overflow-y:auto;}
+  #inventory-panel h2{font-size:11px;color:#00e0ff;margin-bottom:10px;text-align:center;}
+  .inv-section{margin-bottom:10px;}.inv-section h3{font-size:8px;color:#aaa;margin-bottom:4px;border-bottom:1px solid #333;padding-bottom:3px;}
+  .inv-item{font-size:7px;padding:4px 6px;margin:2px 0;background:rgba(255,255,255,0.05);border-radius:3px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;pointer-events:auto;}
+  .inv-item:hover{background:rgba(255,255,255,0.15);}
+  .inv-item .use-btn{color:#0f0;font-size:6px;}.inv-item .equipped{color:#ffff00;font-size:6px;}.inv-item .key-tag{color:#88f;font-size:6px;}
+  #inv-close{font-size:7px;color:#888;text-align:center;margin-top:6px;}
+  #quiz-modal{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,30,0.98);border:3px solid #00e0ff;border-radius:10px;padding:20px;color:#fff;z-index:350;width:420px;max-height:460px;overflow-y:auto;}
+  #quiz-modal h2{font-size:11px;color:#00e0ff;margin-bottom:6px;text-align:center;}
+  #quiz-category{font-size:8px;color:#888;text-align:center;margin-bottom:12px;}
+  #quiz-question{font-size:9px;line-height:1.8;margin-bottom:14px;color:#eee;padding:10px;background:rgba(0,200,255,0.06);border-radius:6px;white-space:pre-wrap;font-family:'Galmuri11',monospace;}
+  .quiz-option{font-size:8px;padding:8px 12px;margin:4px 0;background:rgba(255,255,255,0.06);border:2px solid #333;border-radius:6px;cursor:pointer;color:#ddd;transition:all 0.15s;pointer-events:auto;}
+  .quiz-option:hover{background:rgba(0,200,255,0.15);border-color:#00e0ff;}
+  .quiz-option.correct{background:rgba(0,255,100,0.2)!important;border-color:#00ff66!important;color:#00ff66!important;}
+  .quiz-option.wrong{background:rgba(255,0,0,0.2)!important;border-color:#ff4444!important;color:#ff4444!important;}
+  #quiz-result{display:none;text-align:center;margin-top:12px;font-size:9px;padding:8px;border-radius:6px;}
+  .qr-success{color:#00ff66;background:rgba(0,255,100,0.1);}.qr-fail{color:#ff6666;background:rgba(255,0,0,0.1);}
+  #quiz-close-btn{display:none;font-family:'Press Start 2P',monospace;font-size:8px;color:#00e0ff;background:none;border:2px solid #00e0ff;padding:6px 16px;cursor:pointer;border-radius:4px;margin:10px auto 0;pointer-events:auto;}
+  #codex-panel{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,20,0.97);border:3px solid #00e0ff;border-radius:8px;padding:16px;color:#fff;z-index:300;width:400px;max-height:440px;overflow-y:auto;}
+  #mobile-controls{display:none;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:200;}
+  .dpad{display:grid;grid-template-columns:44px 44px 44px;grid-template-rows:44px 44px 44px;gap:2px;}
+  .dpad button{background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.3);border-radius:6px;color:#fff;font-size:18px;cursor:pointer;user-select:none;}
+  .dpad button:active{background:rgba(255,255,255,0.35);}.dpad .empty{visibility:hidden;}
+  #title-screen{position:absolute;inset:0;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:500;animation:fadeIn 1s;}
+  @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+  #title-screen h1{font-size:22px;color:#fff;text-shadow:0 0 10px #00aaff,0 0 20px #00aaff,0 0 40px #0066cc;margin-bottom:8px;letter-spacing:2px;animation:tg 2s ease-in-out infinite alternate;}
+  @keyframes tg{from{text-shadow:0 0 10px #00aaff,0 0 20px #00aaff;}to{text-shadow:0 0 20px #66ccff,0 0 40px #00aaff,0 0 60px #0066cc;}}
+  #title-screen .sub{font-size:11px;color:#00e0ff;margin-bottom:4px;}.sub2{font-size:8px;color:#888;margin-bottom:40px;}
+  .start-btn{font-family:'Press Start 2P',monospace;font-size:12px;color:#ffff00;background:none;border:none;cursor:pointer;animation:blink 1.2s infinite;}
+  .controls-info{position:absolute;bottom:20px;font-size:7px;color:#666;text-align:center;line-height:2.2;}
+  #transition-overlay{display:none;position:absolute;inset:0;background:#000;z-index:400;}
+  @keyframes transitionFade{0%{opacity:0;}50%{opacity:1;}100%{opacity:0;}}
+  #damage-flash{display:none;position:absolute;inset:0;background:rgba(255,0,0,0.3);z-index:150;pointer-events:none;}
+  #ending-screen{display:none;position:absolute;inset:0;background:#000;flex-direction:column;justify-content:center;align-items:center;z-index:600;color:#fff;text-align:center;}
+  #ending-screen h1{font-size:16px;color:#00e0ff;margin-bottom:16px;animation:tg 2s infinite alternate;}
+  #ending-screen p{font-size:9px;line-height:2.2;color:#ccc;}
+  #ending-screen .stats{margin:20px 0;font-size:8px;color:#aaa;line-height:2.5;}
+  #ending-screen button{font-family:'Press Start 2P',monospace;font-size:10px;color:#00e0ff;background:none;border:2px solid #00e0ff;padding:10px 24px;cursor:pointer;border-radius:4px;margin-top:20px;}
+  #minimap{position:absolute;top:42px;right:10px;border:1px solid rgba(255,255,255,0.4);border-radius:3px;z-index:50;pointer-events:none;opacity:0.7;}
+  @media(max-width:600px){#mobile-controls{display:block;}#dialog-box{bottom:120px;}}
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+  <canvas id="game" width="640" height="480"></canvas>
+  <div id="hud">
+    <div class="hud-left">
+      <div class="hud-item">💡코딩력 <span class="hp-bar"><span class="hp-fill" id="hp-fill"></span></span> <span id="hp-text">100/100</span></div>
+      <div class="hud-item">⭐EXP <span class="xp-bar"><span class="xp-fill" id="xp-fill" style="width:0%"></span></span> Lv.<span id="lv-val">1</span></div>
+      <div class="hud-item">📝<span id="atk-val">0</span> 🛡<span id="def-val">0</span></div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-item" id="map-name" style="color:#aaa;"></div>
+      <div class="hud-item" id="map-number" style="color:#666;"></div>
+    </div>
+  </div>
+  <div id="buff-bar"></div>
+  <canvas id="minimap" width="100" height="75"></canvas>
+  <div id="dialog-box"><div class="speaker" id="dialog-speaker"></div><div class="text" id="dialog-text"></div><div class="prompt">▼ Z키</div></div>
+  <div id="inventory-panel"><h2>🎒 인벤토리</h2><div id="inv-content"></div><div id="inv-close">I키로 닫기</div></div>
+  <div id="codex-panel"><h2 style="font-size:11px;color:#00e0ff;margin-bottom:10px;text-align:center;">📖 도감 & 🏆 업적</h2><div id="codex-content"></div></div>
+  <div id="quiz-modal"><h2>📝 퀴즈 챌린지!</h2><div id="quiz-category"></div><div id="quiz-question"></div><div id="quiz-options"></div><div id="quiz-result"></div><button id="quiz-close-btn" onclick="closeQuiz()">확인 (Z)</button></div>
+  <div id="title-screen"><h1>M-CODING LAB</h1><div class="sub">엠코딩랩 어드벤처</div><div class="sub2">코딩 던전을 탐험하고 퀴즈를 풀어 레벨업!</div><button class="start-btn" onclick="startGame()">PRESS Z TO START</button><div class="controls-info">이동: 방향키/WASD | 대화: Z키 | 달리기: SHIFT<br>인벤토리: I키 | 도감: C키</div></div>
+  <div id="transition-overlay"></div>
+  <div id="damage-flash"></div>
+  <div id="ending-screen"><h1>🎓 축하합니다! 🎓</h1><p>엠코딩랩의 모든 과정을 마스터했습니다!</p><p>당신은 진정한 코딩 마스터!</p><div class="stats"><div>⏱ 플레이 시간: <span id="end-time">0:00</span></div><div>📝 맞힌 퀴즈: <span id="end-quiz">0</span>문제</div><div>🗺 탐험: <span id="end-maps">0</span>/10</div><div>⭐ Lv.<span id="end-level">1</span></div></div><button onclick="restartGame()">다시 시작</button></div>
+  <div id="mobile-controls"><div class="dpad"><button class="empty"></button><button ontouchstart="mobileDir('up')" ontouchend="mobileStop('up')">▲</button><button class="empty"></button><button ontouchstart="mobileDir('left')" ontouchend="mobileStop('left')">◀</button><button onclick="interactMobile()">Z</button><button ontouchstart="mobileDir('right')" ontouchend="mobileStop('right')">▶</button><button class="empty"></button><button ontouchstart="mobileDir('down')" ontouchend="mobileStop('down')">▼</button><button class="empty"></button></div></div>
+</div>
+<script>
+// ============================================================
+//  🏫 엠코딩랩 어드벤처 - 코딩 탐험 RPG (풀옵션)
+// ============================================================
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const minimapCanvas=document.getElementById('minimap'),minimapCtx=minimapCanvas.getContext('2d');
+const TILE=32,COLS=20,ROWS=15,SPEED=2.5,SPRINT_MULT=1.8;
+const TILES={FLOOR:0,WALL:1,WATER:2,FLOWER:3,DOOR:4,NPC:5,SAVE:6,CHEST:7,TREE:8,LAVA:9,ICE:10,ENEMY:11,SEAL:12,SEALED_DOOR:13,BOOKSHELF:14,TRAP:15};
+
+// ── 퀴즈 DB ──
+const QUIZ_DB={
+  python:[
+    {q:'print(3 + 5)의 출력은?',o:['8','35','3+5','에러'],a:0},
+    {q:'print(type(3.14))의 결과는?',o:["<class 'float'>","<class 'int'>","<class 'str'>","3.14"],a:0},
+    {q:'print(10 // 3)의 결과는?',o:['3','3.33','4','1'],a:0},
+    {q:'print(10 % 3)의 결과는?',o:['1','3','0','10'],a:0},
+    {q:'print("Hello"[1])의 결과는?',o:['e','H','l','He'],a:0},
+    {q:'print(len("Python"))의 결과는?',o:['6','5','7','에러'],a:0},
+    {q:'x = [1,2,3]\nprint(x[-1])의 결과는?',o:['3','1','-1','에러'],a:0},
+    {q:'print(2 ** 3)의 결과는?',o:['8','6','23','5'],a:0},
+    {q:'print(bool(0))의 결과는?',o:['False','True','0','에러'],a:0},
+    {q:'print("ab" * 3)의 결과는?',o:['ababab','ab3','ab ab ab','에러'],a:0},
+    {q:'print(list(range(3)))의 결과는?',o:['[0, 1, 2]','[1, 2, 3]','[0, 1, 2, 3]','3'],a:0},
+    {q:'a=[1,2,3]\na.append(4)\nprint(len(a))는?',o:['4','3','5','에러'],a:0},
+    {q:'print("12"+"34")의 결과는?',o:['1234','46','12 34','에러'],a:0},
+  ],
+  math:[
+    {q:'2의 10승은?',o:['1024','512','2048','256'],a:0},
+    {q:'16진수 0xFF를 10진수로?',o:['255','256','128','127'],a:0},
+    {q:'2진수 1010을 10진수로?',o:['10','8','12','1010'],a:0},
+    {q:'1+2+3+...+10 = ?',o:['55','50','45','100'],a:0},
+    {q:'256 = 2의 몇 승?',o:['8','7','9','10'],a:0},
+    {q:'8비트로 표현 가능한 수의 개수?',o:['256','255','128','512'],a:0},
+    {q:'피보나치: 1,1,2,3,5,?',o:['8','7','6','10'],a:0},
+    {q:'10진수 15를 2진수로?',o:['1111','1110','10000','1101'],a:0},
+    {q:'3! (팩토리얼)의 값은?',o:['6','3','9','1'],a:0},
+    {q:'log₂(64) = ?',o:['6','8','4','5'],a:0},
+  ],
+  cs:[
+    {q:'CPU의 역할은?',o:['연산과 제어','데이터 저장','화면 출력','인터넷'],a:0},
+    {q:'RAM의 특징은?',o:['전원 끄면 삭제','영구 저장','느림','용량 큼'],a:0},
+    {q:'1바이트는 몇 비트?',o:['8비트','4비트','16비트','32비트'],a:0},
+    {q:'운영체제(OS)가 아닌 것은?',o:['Python','Windows','macOS','Linux'],a:0},
+    {q:'HTML은 무엇의 약자?',o:['HyperText Markup Language','High Tech Modern Language','Home Tool Markup Language','Hyper Transfer Mail Link'],a:0},
+    {q:'1KB는 약 몇 바이트?',o:['1024','1000','512','2048'],a:0},
+    {q:'컴파일러의 역할은?',o:['코드→기계어 변환','그림 표시','인터넷','파일 저장'],a:0},
+    {q:'버그(Bug)의 뜻은?',o:['프로그램 오류','바이러스','새 기능','빠른 속도'],a:0},
+  ],
+  algorithm:[
+    {q:'[3,1,4,1,5] 오름차순 정렬은?',o:['[1,1,3,4,5]','[5,4,3,1,1]','[1,3,4,5,1]','[3,1,1,4,5]'],a:0},
+    {q:'버블정렬의 시간복잡도?',o:['O(n²)','O(n)','O(log n)','O(n log n)'],a:0},
+    {q:'이진탐색의 전제 조건?',o:['정렬된 배열','연결 리스트','트리','그래프'],a:0},
+    {q:'스택(Stack)의 특성?',o:['후입선출(LIFO)','선입선출(FIFO)','랜덤접근','정렬유지'],a:0},
+    {q:'큐(Queue)의 특성?',o:['선입선출(FIFO)','후입선출(LIFO)','랜덤접근','정렬유지'],a:0},
+    {q:'재귀함수에 꼭 필요한 것?',o:['종료 조건','반복문','배열','클래스'],a:0},
+    {q:'BFS에서 사용하는 자료구조?',o:['큐(Queue)','스택(Stack)','트리','해시'],a:0},
+    {q:'DFS에서 사용하는 자료구조?',o:['스택(Stack)','큐(Queue)','배열','딕셔너리'],a:0},
+    {q:'O(1)은 어떤 복잡도?',o:['상수 시간','선형 시간','로그 시간','제곱 시간'],a:0},
+    {q:'그리디 알고리즘의 특징?',o:['매 단계 최선 선택','모든 경우 탐색','분할 정복','랜덤 선택'],a:0},
+  ],
+};
+
+// ── 아이템 DB ──
+const ITEM_DB={
+  '에너지 드링크':{type:'heal',hp:20,desc:'코딩력+20',emoji:'🥤',rarity:'common'},
+  '피자 한 조각':{type:'heal',hp:35,desc:'코딩력+35',emoji:'🍕',rarity:'common'},
+  '치킨':{type:'heal',hp:50,desc:'코딩력+50',emoji:'🍗',rarity:'uncommon'},
+  '교수님 특제 도시락':{type:'heal',hp:999,desc:'코딩력 전체회복',emoji:'🍱',rarity:'legendary'},
+  '집중력 물약':{type:'buff',buff:'atkUp',value:10,duration:600,desc:'문제력+10(10초)',emoji:'🧪',rarity:'uncommon'},
+  '디버깅 안경':{type:'buff',buff:'reveal',value:1,duration:600,desc:'함정 표시(10초)',emoji:'👓',rarity:'uncommon'},
+  '스피드 신발':{type:'buff',buff:'speedUp',value:1.5,duration:480,desc:'이속UP(8초)',emoji:'👟',rarity:'rare'},
+  '무적 방패':{type:'buff',buff:'shield',value:1,duration:480,desc:'무적(8초)',emoji:'🛡',rarity:'rare'},
+  '해독제':{type:'buff',buff:'cure',value:0,duration:0,desc:'디버프 해제',emoji:'💊',rarity:'common'},
+  '연습장':{type:'weapon',atk:5,desc:'문제력+5',emoji:'📓',rarity:'common'},
+  '참고서':{type:'weapon',atk:10,desc:'문제력+10',emoji:'📘',rarity:'uncommon'},
+  '코딩 백과사전':{type:'weapon',atk:20,desc:'문제력+20',emoji:'📚',rarity:'rare'},
+  '전설의 노트북':{type:'weapon',atk:30,desc:'문제력+30',emoji:'💻',rarity:'legendary'},
+  '필통':{type:'armor',def:5,desc:'방어력+5',emoji:'✏️',rarity:'common'},
+  '가방':{type:'armor',def:10,desc:'방어력+10',emoji:'🎒',rarity:'uncommon'},
+  '서버실 카드키':{type:'key',desc:'서버실 출입증',emoji:'🔑',rarity:'key'},
+  '도서관 대출증':{type:'key',desc:'도서관 입장',emoji:'📜',rarity:'key'},
+  '마스터키 조각':{type:'key',desc:'최종 문 해제',emoji:'🔮',rarity:'key'},
+  '파이썬 뱃지':{type:'collectible',desc:'파이썬 마스터',emoji:'🐍',rarity:'collectible'},
+  '알고리즘 메달':{type:'collectible',desc:'알고리즘 도전',emoji:'🏅',rarity:'collectible'},
+  'HTML 뱃지':{type:'collectible',desc:'웹 개발 시작',emoji:'🌐',rarity:'collectible'},
+  '디버깅 별':{type:'collectible',desc:'버그 퇴치',emoji:'⭐',rarity:'collectible'},
+  '수학 왕관':{type:'collectible',desc:'수학 마스터',emoji:'👑',rarity:'collectible'},
+};
+
+const TRAP_TYPES={
+  bug:{name:'버그',debuff:'poison',value:2,duration:300,msg:'🐛 버그 감염! 코딩력 감소...'},
+  slow:{name:'렉',debuff:'slow',value:0.4,duration:360,msg:'🐌 렉이 걸렸다!'},
+  confusion:{name:'스파게티코드',debuff:'confusion',value:1,duration:240,msg:'🍝 방향이 반대로!'},
+};
+
+const ACHIEVEMENTS=[
+  {id:'start',name:'입학!',desc:'게임 시작',icon:'🏫',check:s=>s.started},
+  {id:'q3',name:'퀴즈 도전자',desc:'퀴즈 3문제 정답',icon:'📝',check:s=>s.qc>=3},
+  {id:'q10',name:'퀴즈 마스터',desc:'퀴즈 10문제 정답',icon:'🧠',check:s=>s.qc>=10},
+  {id:'m5',name:'탐험가',desc:'맵 5개 방문',icon:'🗺',check:s=>s.maps>=5},
+  {id:'m10',name:'전교1등',desc:'맵 10개 방문',icon:'🌍',check:s=>s.maps>=10},
+  {id:'lv5',name:'중급 코더',desc:'레벨 5 달성',icon:'⭐',check:s=>s.lv>=5},
+  {id:'clear',name:'졸업!',desc:'게임 클리어',icon:'🎓',check:s=>s.cleared},
+];
+
+const MAP_THEMES={
+  lobby:{floor:'#1a1a30',wall:'#2a2a50',water:'#1a3a6a',accent:'#00e0ff'},
+  python:{floor:'#0e1a0e',wall:'#1a3a1a',water:'#1a3a6a',accent:'#4ec94e'},
+  math:{floor:'#1a1a30',wall:'#3a2a60',water:'#2040a0',accent:'#a080ff'},
+  server:{floor:'#1a1018',wall:'#403040',water:'#1a3a6a',accent:'#ff60ff'},
+  library:{floor:'#1a1610',wall:'#4a3a20',water:'#1a3a6a',accent:'#ffcc44'},
+  hardware:{floor:'#1a0a0a',wall:'#4a2020',water:'#1a3a6a',accent:'#ff6600'},
+  algo:{floor:'#0e1a2a',wall:'#2050a0',water:'#1a3a6a',accent:'#00ccff'},
+  web:{floor:'#101a10',wall:'#2a5a2a',water:'#2060a0',accent:'#ff6699'},
+  ai:{floor:'#0a0a14',wall:'#2a1a40',water:'#1a2050',accent:'#cc66ff'},
+  final:{floor:'#0a0008',wall:'#3a1040',water:'#1a1050',accent:'#ff0066'},
+};
+const MAP_ORDER=['m1','m2','m3','m4','m5','m6','m7','m8','m9','m10'];
+
+// ── 플레이어 & 상태 ──
+const player={x:0,y:0,px:0,py:0,dir:'down',moving:false,hp:100,maxHp:100,baseMaxHp:100,atk:0,baseAtk:0,def:0,baseDef:0,weapon:null,armor:null,inventory:[],speed:SPEED,sliding:false,slideDir:null,iframeTick:0,sealCount:0,visitedMaps:new Set(),buffs:{},xp:0,level:1};
+let currentMap='m1',gameStarted=false,gameEnded=false,dialogActive=false,doorCooldown=false;
+let inventoryOpen=false,codexOpen=false,quizOpen=false,invSelectedIdx=0;
+let currentDialog=null,dialogIndex=0,dialogCharIndex=0,dialogTimer=0,dialogCallback=null;
+let animTimer=0,particles=[],startTime=0,currentTheme=MAP_THEMES.lobby;
+let achievementsUnlocked=new Set(),darknessActive=false,currentQuizReward=null;
+let stats={started:false,cleared:false,buffsUsed:0,trapsHit:0,itemsFound:new Set(),qc:0,qt:0};
+
+// ── 경험치 ──
+function addXP(a){player.xp+=a;const n=player.level*30;while(player.xp>=n){player.xp-=n;player.level++;player.baseMaxHp+=10;player.maxHp=player.baseMaxHp;player.hp=player.maxHp;showToast(`⭐ 레벨업! Lv.${player.level}`);}updateHUD();checkAchievements();}
+
+// ── 퀴즈 시스템 ──
+function openQuiz(cat,reward){const pool=QUIZ_DB[cat];if(!pool||!pool.length)return;const q=pool[Math.floor(Math.random()*pool.length)];currentQuizReward=reward;quizOpen=true;
+const cn={python:'🐍 파이썬',math:'🔢 수학',cs:'💻 컴퓨터 상식',algorithm:'⚙️ 알고리즘'};
+document.getElementById('quiz-category').textContent=cn[cat]||cat;
+document.getElementById('quiz-question').textContent=q.q;
+const od=document.getElementById('quiz-options');od.innerHTML='';
+q.o.forEach((opt,i)=>{const b=document.createElement('div');b.className='quiz-option';b.textContent=`${i+1}. ${opt}`;b.onclick=()=>answerQuiz(i,q.a);od.appendChild(b);});
+document.getElementById('quiz-result').style.display='none';document.getElementById('quiz-close-btn').style.display='none';
+document.getElementById('quiz-modal').style.display='block';}
+
+function answerQuiz(sel,cor){if(document.getElementById('quiz-close-btn').style.display==='block')return;
+const opts=document.querySelectorAll('.quiz-option');opts.forEach((o,i)=>{o.style.pointerEvents='none';if(i===cor)o.classList.add('correct');if(i===sel&&i!==cor)o.classList.add('wrong');});
+const r=document.getElementById('quiz-result');stats.qt++;
+if(sel===cor){stats.qc++;r.textContent='🎉 정답! +20 EXP'+(currentQuizReward?' + '+currentQuizReward:'');r.className='qr-success';addXP(20);if(currentQuizReward){addItem(currentQuizReward);spawnParticles(player.px+16,player.py+16,'#ffff00',20);}}
+else{r.textContent='❌ 오답! 다음에 도전!';r.className='qr-fail';addXP(5);}
+r.style.display='block';document.getElementById('quiz-close-btn').style.display='block';checkAchievements();}
+
+function closeQuiz(){quizOpen=false;document.getElementById('quiz-modal').style.display='none';}
+
+// ── 유틸리티 ──
+function showToast(m){const e=document.createElement('div');e.style.cssText='position:absolute;top:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.9);border:2px solid #00e0ff;border-radius:6px;padding:6px 14px;font-size:8px;color:#fff;z-index:200;pointer-events:none;white-space:nowrap;animation:fadeIn 0.3s;';e.textContent=m;document.getElementById('game-wrapper').appendChild(e);setTimeout(()=>e.remove(),2500);}
+function applyBuff(n,v,d,ic){player.buffs[n]={value:v,remaining:d,icon:ic};showToast(`${ic} 활성화!`);}
+function removeBuff(n){delete player.buffs[n];}
+function hasBuff(n){return player.buffs[n]&&player.buffs[n].remaining>0;}
+function updateBuffs(){for(const n in player.buffs){const b=player.buffs[n];b.remaining--;if(n==='poison'&&animTimer%60===0){player.hp-=b.value;if(player.hp<1)player.hp=1;updateHUD();}if(b.remaining<=0){removeBuff(n);}}
+player.atk=player.baseAtk+(hasBuff('atkUp')?player.buffs.atkUp.value:0);player.def=player.baseDef+(hasBuff('defUp')?player.buffs.defUp.value:0);player.maxHp=player.baseMaxHp;if(player.hp>player.maxHp)player.hp=player.maxHp;updateHUD();
+let bh='';for(const n in player.buffs){const b=player.buffs[n];const s=Math.ceil(b.remaining/60);bh+=`<span style="display:inline-block;background:rgba(0,0,0,0.7);border:1px solid #4f4;border-radius:4px;padding:1px 4px;font-size:10px;margin-right:3px;">${b.icon}<span style="font-size:6px;color:#ff0;">${s}</span></span>`;}document.getElementById('buff-bar').innerHTML=bh;}
+function triggerTrap(t){if(player.iframeTick>0||hasBuff('shield'))return;const tr=TRAP_TYPES[t];if(!tr||hasBuff(tr.debuff))return;stats.trapsHit++;const ic={poison:'🐛',slow:'🐌',confusion:'🍝'};applyBuff(tr.debuff,tr.value,tr.duration,ic[tr.debuff]||'⚠️');showDialog('시스템',[tr.msg]);player.iframeTick=60;}
+function checkAchievements(){const s={started:stats.started,cleared:stats.cleared,maps:player.visitedMaps.size,qc:stats.qc,lv:player.level};for(const a of ACHIEVEMENTS){if(!achievementsUnlocked.has(a.id)&&a.check(s)){achievementsUnlocked.add(a.id);showToast(`🏆 업적: ${a.name}`);}}}
+function spawnParticles(x,y,c,n){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-0.5)*4,vy:(Math.random()-0.5)*4-2,life:40+Math.random()*30,maxLife:70,color:c,size:2+Math.random()*3});}
+
+// ── 입력 ──
+const keys={};
+document.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+if((e.key==='z'||e.key==='Z')&&!gameStarted&&!gameEnded)startGame();
+if((e.key==='z'||e.key==='Z')&&gameStarted&&!inventoryOpen&&!codexOpen&&!quizOpen)handleInteract();
+if((e.key==='z'||e.key==='Z')&&quizOpen&&document.getElementById('quiz-close-btn').style.display==='block')closeQuiz();
+if(e.key==='i'||e.key==='I'){if(!codexOpen&&!quizOpen)toggleInventory();}
+if(e.key==='c'||e.key==='C'){if(!inventoryOpen&&!quizOpen)toggleCodex();}
+if(e.key===' ')e.preventDefault();
+if(inventoryOpen){if(e.key==='ArrowUp'){invSelectedIdx=Math.max(0,invSelectedIdx-1);renderInventory();}if(e.key==='ArrowDown'){invSelectedIdx++;renderInventory();}if(e.key==='z'||e.key==='Z')useSelectedItem();}});
+document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+function mobileDir(d){keys[d]=true;}function mobileStop(d){keys[d]=false;}
+function interactMobile(){if(!gameStarted)startGame();else handleInteract();}
+
+// ── 아이템 ──
+function addItem(n){const ex=player.inventory.find(i=>i.name===n);if(ex)ex.count++;else player.inventory.push({name:n,count:1});const d=ITEM_DB[n];if(!d)return;stats.itemsFound.add(n);if(d.type==='weapon'&&d.atk>player.baseAtk){player.weapon=n;player.baseAtk=d.atk;player.atk=player.baseAtk;}if(d.type==='armor'&&d.def>player.baseDef){player.armor=n;player.baseDef=d.def;player.def=player.baseDef;}updateHUD();}
+function useSelectedItem(){const us=player.inventory.filter(i=>{const d=ITEM_DB[i.name];return d&&(d.type==='heal'||d.type==='buff');});if(invSelectedIdx>=us.length)return;const it=us[invSelectedIdx];const d=ITEM_DB[it.name];
+if(d.type==='heal'){player.hp=Math.min(player.maxHp,player.hp+d.hp);showToast(`${d.emoji} 코딩력+${d.hp}!`);}
+else if(d.type==='buff'){if(d.buff==='cure'){['poison','slow','confusion'].forEach(x=>removeBuff(x));showToast('💊 디버프 해제!');}else{const ic={atkUp:'🧪',reveal:'👓',speedUp:'👟',shield:'🛡'};applyBuff(d.buff,d.value,d.duration,ic[d.buff]||'⚡');}stats.buffsUsed++;}
+it.count--;if(it.count<=0)player.inventory=player.inventory.filter(i=>i.name!==it.name);updateHUD();renderInventory();}
+function toggleInventory(){if(gameEnded||!gameStarted)return;inventoryOpen=!inventoryOpen;document.getElementById('inventory-panel').style.display=inventoryOpen?'block':'none';if(inventoryOpen){invSelectedIdx=0;renderInventory();}}
+function renderInventory(){const el=document.getElementById('inv-content');const all=player.inventory;if(!all.length){el.innerHTML='<div style="text-align:center;font-size:9px;color:#666;padding:20px;">아이템이 없습니다</div>';return;}let h='';
+const us=all.filter(i=>{const d=ITEM_DB[i.name];return d&&(d.type==='heal'||d.type==='buff');});
+if(us.length){h+='<div class="inv-section"><h3>🧪 사용 가능</h3>';us.forEach((it,i)=>{const d=ITEM_DB[it.name];const s=i===invSelectedIdx?'background:rgba(0,200,255,0.15);':'';h+=`<div class="inv-item" style="${s}" onclick="invSelectedIdx=${i};useSelectedItem()"><span>${d.emoji} ${it.name} x${it.count}</span><span class="use-btn">${d.desc} [Z]</span></div>`;});h+='</div>';}
+const eq=all.filter(i=>{const d=ITEM_DB[i.name];return d&&(d.type==='weapon'||d.type==='armor');});
+if(eq.length){h+='<div class="inv-section"><h3>📓 장비</h3>';eq.forEach(it=>{const d=ITEM_DB[it.name];const e=(player.weapon===it.name||player.armor===it.name)?'<span class="equipped">[장착]</span>':'';h+=`<div class="inv-item"><span>${d.emoji} ${it.name}</span><span>${d.desc} ${e}</span></div>`;});h+='</div>';}
+const ot=all.filter(i=>{const d=ITEM_DB[i.name];return d&&(d.type==='key'||d.type==='collectible');});
+if(ot.length){h+='<div class="inv-section"><h3>🔑 열쇠 & 수집</h3>';ot.forEach(it=>{const d=ITEM_DB[it.name];h+=`<div class="inv-item"><span>${d.emoji} ${it.name} x${it.count}</span><span class="key-tag">${d.desc}</span></div>`;});h+='</div>';}
+h+=`<div style="text-align:center;font-size:7px;color:#666;margin-top:6px;">📝 퀴즈 ${stats.qc}/${stats.qt} | 🏆 ${achievementsUnlocked.size}/${ACHIEVEMENTS.length}</div>`;el.innerHTML=h;}
+function toggleCodex(){if(gameEnded||!gameStarted)return;codexOpen=!codexOpen;document.getElementById('codex-panel').style.display=codexOpen?'block':'none';if(codexOpen)renderCodex();}
+function renderCodex(){let el=document.getElementById('codex-content');let h=`<div style="text-align:center;font-size:8px;color:#aaa;margin-bottom:12px;">📝 퀴즈 ${stats.qc}/${stats.qt} | 🏆 ${achievementsUnlocked.size}/${ACHIEVEMENTS.length}</div>`;
+for(const a of ACHIEVEMENTS){const d=achievementsUnlocked.has(a.id);h+=`<div style="font-size:7px;padding:4px 6px;margin:2px 0;background:rgba(${d?'0,200,255,0.06':'255,255,255,0.02'});border-radius:2px;border-left:3px solid ${d?'#00e0ff':'#333'};color:${d?'#fff':'#666'};">${d?a.icon:'🔒'} ${a.name} - ${a.desc}${d?' ⭐':''}</div>`;}
+h+='<div style="text-align:center;font-size:7px;color:#666;margin-top:8px;">C키로 닫기</div>';el.innerHTML=h;}
+
+// ── HUD ──
+function updateHUD(){const p=Math.max(0,(player.hp/player.maxHp)*100);document.getElementById('hp-fill').style.width=p+'%';document.getElementById('hp-fill').style.background=p<25?'#ff4444':p<50?'#ffaa00':'#00e0ff';document.getElementById('hp-text').textContent=`${Math.max(0,Math.floor(player.hp))}/${player.maxHp}`;document.getElementById('atk-val').textContent=player.atk;document.getElementById('def-val').textContent=player.def;document.getElementById('map-number').textContent=`${MAP_ORDER.indexOf(currentMap)+1}/10`;document.getElementById('lv-val').textContent=player.level;document.getElementById('xp-fill').style.width=Math.min(100,(player.xp/(player.level*30))*100)+'%';}
+function takeDamage(a){if(player.iframeTick>0||hasBuff('shield'))return;const act=Math.max(1,a-player.def);player.hp-=act;player.iframeTick=60;updateHUD();document.getElementById('damage-flash').style.display='block';setTimeout(()=>document.getElementById('damage-flash').style.display='none',150);if(player.hp<=0){player.hp=player.maxHp;showDialog('시스템',['💀 코딩력 바닥!','세이브에서 재시작!']);const m=maps[currentMap];player.x=m.playerStart.x;player.y=m.playerStart.y;player.px=player.x*TILE;player.py=player.y*TILE;player.sliding=false;updateHUD();}}
+function hasKey(k){return player.inventory.some(i=>i.name===k&&i.count>0);}
+
+// ============================================================
+//  🗺 맵 데이터 (10개) - 학원+판타지
+// ============================================================
+const maps={
+m1:{name:'🏫 엠코딩랩 로비',theme:'lobby',data:[[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,1,1,1,0,0,0,1,1,1,0,0,0,0,0,1],[1,0,0,0,0,1,0,0,0,5,0,0,0,1,0,0,7,0,0,1],[1,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+npcs:[{x:9,y:5,name:'교수님',color:'#00e0ff',messages:['엠코딩랩에 온 걸 환영해!','방향키로 이동, Z키로 대화!','NPC한테 말 걸면 퀴즈가 나와!','퀴즈 맞히면 아이템+경험치!'],quiz:'python',quizReward:'에너지 드링크'}],doors:[{x:9,y:13,target:'m2',spawnX:9,spawnY:1}],chests:[{x:16,y:5,opened:false,item:'에너지 드링크',msg:'🥤 에너지 드링크!'},{x:2,y:8,opened:false,item:'해독제',msg:'💊 해독제!'}],traps:[],playerStart:{x:2,y:2}},
+
+m2:{name:'🐍 파이썬 교실',theme:'python',data:[[1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,14,0,0,0,0,0,0,0,0,14,0,0,0,0,0,1],[1,0,6,0,14,0,0,3,0,0,0,0,3,14,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,5,0,0,0,0,0,0,0,3,0,1],[1,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,1],[1,0,0,0,1,1,0,0,3,0,0,0,0,1,1,0,7,0,0,1],[1,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,7,0,15,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,1],[1,0,0,3,0,7,0,0,0,0,0,0,0,3,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+npcs:[{x:9,y:4,name:'파이썬쌤',color:'#4ec94e',messages:['나는 파이썬 선생님!','파이썬 퀴즈 풀어볼래?'],quiz:'python',quizReward:'연습장'}],doors:[{x:9,y:0,target:'m1',spawnX:9,spawnY:12},{x:9,y:13,target:'m3',spawnX:9,spawnY:1}],chests:[{x:16,y:6,opened:false,item:'피자 한 조각',msg:'🍕 피자!'},{x:11,y:8,opened:false,item:'파이썬 뱃지',msg:'🐍 파이썬 뱃지!(수집)'},{x:5,y:12,opened:false,item:'에너지 드링크',msg:'🥤 에너지!'}],traps:[{x:13,y:8,type:'bug'}],playerStart:{x:9,y:1}},
+
+m3:{name:'🔢 수학 연구실',theme:'math',data:[[1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,1,1,0,0,0,0,0,0,0,0,0,1,1,0,0,0,1],[1,0,0,1,0,0,0,3,0,0,0,3,0,0,0,1,0,0,0,1],[1,0,0,0,0,0,0,0,0,5,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,2,2,0,0,0,2,2,0,0,0,0,0,0,1],[1,0,7,0,0,0,2,2,0,0,0,2,2,0,0,0,0,7,0,1],[1,0,0,1,0,0,0,0,0,6,0,0,0,0,0,1,0,0,0,1],[1,0,0,1,1,0,0,15,0,0,0,15,0,0,1,1,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,7,0,0,3,0,0,0,0,0,0,0,3,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+npcs:[{x:9,y:5,name:'수학쌤',color:'#a080ff',messages:['수학은 코딩의 기초!','진법 변환 퀴즈 가볼까?'],quiz:'math',quizReward:'서버실 카드키'}],doors:[{x:9,y:0,target:'m2',spawnX:9,spawnY:12},{x:9,y:13,target:'m4',spawnX:9,spawnY:1,requireKey:'서버실 카드키'}],chests:[{x:2,y:7,opened:false,item:'집중력 물약',msg:'🧪 집중력 물약!'},{x:17,y:7,opened:false,item:'수학 왕관',msg:'👑 수학 왕관!(수집)'},{x:2,y:11,opened:false,item:'피자 한 조각',msg:'🍕 피자!'}],traps:[{x:7,y:9,type:'slow'},{x:11,y:9,type:'slow'}],playerStart:{x:9,y:1}},
+
+m4:{name:'🖥 서버실 미로',theme:'server',data:[[1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1],[1,0,1,0,1,0,1,1,1,0,1,1,1,0,1,0,1,1,0,1],[1,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,1,0,1],[1,0,1,1,1,1,1,0,1,0,1,0,1,1,1,1,0,1,0,1],[1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,1],[1,1,1,0,1,0,1,1,1,0,1,1,1,0,1,0,1,1,1,1],[1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,7,1],[1,0,1,1,1,0,1,1,1,6,1,1,1,0,1,1,1,0,0,1],[1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,1],[1,1,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,0,1],[1,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,1,15,0,1],[1,0,1,1,1,1,1,0,1,0,1,0,1,1,1,1,1,11,0,1],[1,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+npcs:[{x:9,y:8,name:'CS쌤',color:'#ff80ff',messages:['서버실에 온 걸 환영해!','컴퓨터 상식 퀴즈 가볼까?'],quiz:'cs',quizReward:'도서관 대출증',giveItem:'도서관 대출증'}],doors:[{x:9,y:0,target:'m3',spawnX:9,spawnY:12},{x:9,y:13,target:'m5',spawnX:9,spawnY:1,requireKey:'도서관 대출증'}],chests:[{x:18,y:7,opened:false,item:'필통',msg:'✏️ 필통! 방어력+5'}],traps:[{x:17,y:11,type:'confusion'}],enemies:[{x:17,y:12,damage:15}],playerStart:{x:9,y:1}},
+
+m5:{name:'📚 코딩 도서관',theme:'library',data:[[1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1],[1,0,0,14,0,0,14,0,0,0,0,0,14,0,0,14,0,0,0,1],[1,0,0,14,0,0,14,0,0,0,0,0,14,0,0,14,0,0,0,1],[1,0,0,0,0,0,0,0,0,5,0,0,0,0,0,0,0,0,0,1],[1,0,0,14,0,0,14,0,0,0,0,0,14,0,0,14,0,0,0,1],[1,0,0,14,0,0,14,0,0,0,0,0,14,0,0,14,0,0,0,1],[1,0,0,0,0,0,0,0,0,6,0,0,0,0,0,0,0,0,0,1],[1,0,0,14,0,0,14,0,0,0,0,0,14,0,0,14,0,7,0,1],[1,0,0,14,0,0,14,0,0,0,0,0,14,0,0,14,0,0,0,1],[1,0,0,0,0,0,0,0,15,0,15,0,0,0,0,0,0,0,0,1],[1,0,7,14,0,0,14,0,0,0,0,0,14,0,0,14,0,0,0,1],[1,0,0,14,0,0,14,0,0,0,0,0,14,0,0,14,0,7,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+npcs:[{x:9,y:3,name:'사서쌤',color:'#ffcc44',messages:['여긴 코딩 도서관!','알고리즘 퀴즈를 풀어볼까?'],quiz:'algorithm',quizReward:'참고서'}],doors:[{x:9,y:0,target:'m4',spawnX:9,spawnY:12},{x:9,y:13,target:'m6',spawnX:9,spawnY:1}],chests:[{x:17,y:7,opened:false,item:'참고서',msg:'📘 참고서! 문제력+10'},{x:2,y:10,opened:false,item:'디버깅 안경',msg:'👓 디버깅 안경!'},{x:17,y:11,opened:false,item:'HTML 뱃지',msg:'🌐 HTML 뱃지!(수집)'}],traps:[{x:8,y:9,type:'confusion'},{x:10,y:9,type:'bug'}],playerStart:{x:9,y:1}},
+
+m6:{name:'🔧 하드웨어 실습실',theme:'hardware',data:[[1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1],[1,9,9,9,9,0,0,0,0,0,0,0,0,0,9,9,9,9,9,1],[1,9,9,9,0,0,0,9,9,0,9,9,0,0,0,9,9,9,9,1],[1,9,9,0,0,0,9,9,9,0,9,9,9,0,0,0,9,9,9,1],[1,9,0,0,0,7,9,9,9,0,9,9,9,0,0,0,0,9,9,1],[1,9,0,0,9,9,9,9,0,0,0,9,9,9,9,0,0,0,9,1],[1,9,9,0,0,9,9,0,0,0,0,0,9,9,0,0,9,0,9,1],[1,9,9,9,0,0,0,0,0,6,0,0,0,0,0,9,9,0,9,1],[1,9,9,0,0,9,9,0,0,0,0,0,9,9,0,0,9,9,9,1],[1,9,0,0,9,9,9,9,0,0,0,9,9,9,9,0,0,9,9,1],[1,9,0,0,0,9,9,9,9,0,9,9,9,0,0,0,0,9,9,1],[1,9,9,0,0,0,9,9,9,0,9,9,0,0,7,9,9,9,9,1],[1,9,9,9,0,0,0,9,0,0,0,9,0,0,9,9,9,9,9,1],[1,9,9,9,9,0,0,0,0,4,0,0,0,9,9,9,9,9,9,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+npcs:[],doors:[{x:9,y:0,target:'m5',spawnX:9,spawnY:12},{x:9,y:13,target:'m7',spawnX:9,spawnY:1}],chests:[{x:5,y:4,opened:false,item:'마스터키 조각',msg:'🔮 마스터키 조각 1/3!'},{x:14,y:11,opened:false,item:'디버깅 별',msg:'⭐ 디버깅 별!(수집)'}],traps:[],playerStart:{x:9,y:1}},
+
+m7:{name:'❄️ 알고리즘 빙하',theme:'algo',data:[[1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,10,10,10,10,10,10,10,10,10,10,0,0,0,0,0,1],[1,0,0,0,10,10,10,10,10,10,10,10,10,10,0,0,0,0,0,1],[1,0,0,0,10,10,1,10,10,10,10,10,1,10,0,0,7,0,0,1],[1,0,0,0,10,10,10,10,10,10,10,10,10,10,0,0,0,0,0,1],[1,0,0,0,10,10,10,10,10,6,10,10,10,10,0,0,0,0,0,1],[1,0,5,0,10,10,10,10,10,10,10,10,10,10,0,0,0,0,0,1],[1,0,0,0,10,10,10,10,10,10,10,10,10,10,0,0,7,0,0,1],[1,0,0,0,10,10,1,10,10,10,10,10,1,10,0,0,0,0,0,1],[1,0,0,0,10,10,10,10,10,10,10,10,10,10,0,0,0,0,0,1],[1,0,0,0,10,10,10,10,10,10,10,10,10,10,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+npcs:[{x:2,y:7,name:'알고쌤',color:'#00ccff',messages:['알고리즘의 세계에 온 걸 환영!','얼음 위에선 미끄러져!','퀴즈 풀어볼래?'],quiz:'algorithm',quizReward:'스피드 신발'}],doors:[{x:9,y:0,target:'m6',spawnX:9,spawnY:12},{x:9,y:13,target:'m8',spawnX:9,spawnY:1}],chests:[{x:16,y:4,opened:false,item:'치킨',msg:'🍗 치킨! 코딩력+50'},{x:16,y:8,opened:false,item:'알고리즘 메달',msg:'🏅 알고리즘 메달!(수집)'}],traps:[],playerStart:{x:9,y:1}},
+
+m8:{name:'🌐 웹 개발 정원',theme:'web',data:[[1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1],[1,3,0,3,0,3,0,0,0,0,0,0,0,3,0,3,0,3,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,3,0,0,0,0,3,0,0,6,0,0,3,0,0,0,0,3,0,1],[1,0,0,0,2,2,0,0,0,0,0,0,0,2,2,0,0,0,0,1],[1,0,0,0,2,2,0,0,0,5,0,0,0,2,2,0,0,0,0,1],[1,3,0,0,0,0,0,3,0,0,0,3,0,0,0,0,0,3,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,3,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,1],[1,0,0,0,0,0,3,0,0,6,0,0,3,0,0,0,0,7,0,1],[1,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,7,0,0,3,0,0,0,0,0,0,0,3,0,0,0,7,0,1],[1,0,0,0,0,0,0,3,0,0,0,3,0,0,0,0,0,0,0,1],[1,3,0,3,0,0,0,0,0,4,0,0,0,0,0,3,0,3,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+npcs:[{x:9,y:5,name:'웹쌤',color:'#ff6699',messages:['웹 개발 정원이야!','HTML, CSS, JS 퀴즈!'],quiz:'cs',quizReward:'가방'}],doors:[{x:9,y:0,target:'m7',spawnX:9,spawnY:12},{x:9,y:13,target:'m9',spawnX:9,spawnY:1}],chests:[{x:17,y:9,opened:false,item:'마스터키 조각',msg:'🔮 마스터키 조각 2/3!'},{x:2,y:11,opened:false,item:'교수님 특제 도시락',msg:'🍱 전체 회복!'},{x:17,y:11,opened:false,item:'에너지 드링크',msg:'🥤 에너지!'}],traps:[],playerStart:{x:9,y:1}},
+
+m9:{name:'🤖 AI 연구실',theme:'ai',data:[[1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,1,1,1,0,0,0,5,0,0,0,1,1,1,0,0,0,1],[1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1],[1,0,0,1,0,11,0,0,0,6,0,0,0,11,0,1,0,0,0,1],[1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1],[1,0,0,1,1,1,0,15,0,0,0,15,0,1,1,1,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,11,0,0,0,0,0,0,0,11,0,0,0,0,0,1],[1,0,7,0,0,0,0,0,7,0,7,0,0,0,0,0,7,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+npcs:[{x:9,y:3,name:'AI쌤',color:'#cc66ff',messages:['AI 연구실이야!','어려운 퀴즈 가볼까?'],quiz:'algorithm',quizReward:'무적 방패'}],doors:[{x:9,y:0,target:'m8',spawnX:9,spawnY:12},{x:9,y:13,target:'m10',spawnX:9,spawnY:1}],chests:[{x:2,y:10,opened:false,item:'코딩 백과사전',msg:'📚 코딩 백과사전! 문제력+20'},{x:16,y:10,opened:false,item:'가방',msg:'🎒 가방! 방어력+10'},{x:8,y:10,opened:false,item:'마스터키 조각',msg:'🔮 마스터키 조각 3/3!'},{x:10,y:10,opened:false,item:'스피드 신발',msg:'👟 스피드 신발!'}],traps:[{x:7,y:7,type:'bug'},{x:11,y:7,type:'confusion'}],enemies:[{x:5,y:5,damage:20},{x:13,y:5,damage:20},{x:5,y:9,damage:25},{x:13,y:9,damage:25}],playerStart:{x:9,y:1}},
+
+m10:{name:'🎓 졸업 시험장',theme:'final',data:[[1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,12,0,0,0,0,1,1,1,1,1,0,0,0,0,12,0,0,1],[1,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,1,0,13,0,1,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,1,0,0,0,0,6,0,0,0,0,1,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,5,0,0,0,0,0,0,0,0,0,1],[1,0,7,0,0,0,0,1,0,0,0,1,0,0,0,0,7,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+seals:[{x:2,y:2,activated:false},{x:16,y:2,activated:false},{x:2,y:12,activated:false}],
+npcs:[{x:9,y:9,name:'최종 심사관',color:'#ff4466',messages:['최종 시험이다!','마스터키 3개를 봉인석에 사용해!','그리고 봉인된 문을 열어라!'],quiz:'python',quizReward:'전설의 노트북'}],doors:[{x:9,y:0,target:'m9',spawnX:9,spawnY:12}],chests:[{x:2,y:10,opened:false,item:'교수님 특제 도시락',msg:'🍱 풀회복!'},{x:16,y:10,opened:false,item:'치킨',msg:'🍗 치킨!'}],traps:[],playerStart:{x:9,y:1}},
+};
+
+// ============================================================
+//  게임 흐름 & 렌더링
+// ============================================================
+function startGame(){document.getElementById('title-screen').style.display='none';gameStarted=true;gameEnded=false;startTime=Date.now();stats.started=true;loadMap('m1');checkAchievements();}
+function restartGame(){Object.assign(player,{hp:100,maxHp:100,baseMaxHp:100,atk:0,baseAtk:0,def:0,baseDef:0,weapon:null,armor:null,inventory:[],sealCount:0,sliding:false,iframeTick:0,buffs:{},xp:0,level:1,visitedMaps:new Set()});stats={started:false,cleared:false,buffsUsed:0,trapsHit:0,itemsFound:new Set(),qc:0,qt:0};achievementsUnlocked=new Set();gameEnded=false;for(const k in maps){const m=maps[k];if(m.chests)m.chests.forEach(c=>c.opened=false);if(m.seals)m.seals.forEach(s=>s.activated=false);if(m.npcs)m.npcs.forEach(n=>{delete n._given;delete n._quizzed;});}document.getElementById('ending-screen').style.display='none';document.getElementById('title-screen').style.display='flex';document.getElementById('buff-bar').innerHTML='';gameStarted=false;}
+function loadMap(id,sx,sy){currentMap=id;const m=maps[id];currentTheme=MAP_THEMES[m.theme]||MAP_THEMES.lobby;const px=sx!==undefined?sx:m.playerStart.x,py=sy!==undefined?sy:m.playerStart.y;player.x=px;player.y=py;player.px=px*TILE;player.py=py*TILE;player.sliding=false;player.visitedMaps.add(id);document.getElementById('map-name').textContent=m.name;updateHUD();checkAchievements();}
+function isBlocked(mid,tx,ty){const m=maps[mid];if(tx<0||tx>=COLS||ty<0||ty>=ROWS)return true;const t=m.data[ty][tx];if(t===TILES.WALL||t===TILES.WATER||t===TILES.TREE||t===TILES.BOOKSHELF)return true;if(t===TILES.SEALED_DOOR&&player.sealCount<3)return true;for(const n of(m.npcs||[]))if(n.x===tx&&n.y===ty)return true;return false;}
+
+function handleInteract(){if(dialogActive){if(dialogCharIndex<currentDialog[dialogIndex].length){dialogCharIndex=currentDialog[dialogIndex].length;return;}dialogIndex++;dialogCharIndex=0;if(dialogIndex>=currentDialog.length){dialogActive=false;document.getElementById('dialog-box').style.display='none';if(dialogCallback){dialogCallback();dialogCallback=null;}return;}return;}
+const m=maps[currentMap];let fx=player.x,fy=player.y;if(player.dir==='up')fy--;if(player.dir==='down')fy++;if(player.dir==='left')fx--;if(player.dir==='right')fx++;
+const ck=[[fx,fy],[player.x,player.y]];
+for(const[cx,cy]of ck){for(const n of(m.npcs||[])){if(n.x===cx&&n.y===cy){showDialog(n.name,n.messages);
+// NPC 대화 후 퀴즈 or 아이템
+if(n.quiz&&!n._quizzed){n._quizzed=true;dialogCallback=()=>openQuiz(n.quiz,n.quizReward);}
+else if(n.giveItem&&!n._given){n._given=true;dialogCallback=()=>{addItem(n.giveItem);showDialog('시스템',[`${ITEM_DB[n.giveItem]?ITEM_DB[n.giveItem].emoji:'🎁'} ${n.giveItem} 획득!`]);};}
+return;}}}
+for(const[cx,cy]of ck){for(const c of(m.chests||[])){if(c.x===cx&&c.y===cy&&!c.opened){c.opened=true;addItem(c.item);showDialog('시스템',[c.msg]);spawnParticles(cx*TILE+16,cy*TILE+16,'#ffff00',15);return;}}}
+if(m.seals){for(const[cx,cy]of ck){for(const s of m.seals){if(s.x===cx&&s.y===cy&&!s.activated){if(hasKey('마스터키 조각')){s.activated=true;player.sealCount++;const si=player.inventory.find(i=>i.name==='마스터키 조각');if(si){si.count--;if(si.count<=0)player.inventory=player.inventory.filter(i=>i.name!=='마스터키 조각');}spawnParticles(cx*TILE+16,cy*TILE+16,'#ff00ff',25);if(player.sealCount>=3)showDialog('시스템',['🔮 모든 봉인 해제!','졸업의 문이 열렸다!']);else showDialog('시스템',[`🔮 봉인 활성화! (${player.sealCount}/3)`]);}else showDialog('시스템',['마스터키 조각이 필요해...']);return;}}}}
+for(const[cx,cy]of ck){if(m.data[cy]&&m.data[cy][cx]===TILES.SAVE){player.hp=player.maxHp;updateHUD();showDialog('시스템',['💫 코딩력 회복!','의지가 충만해진다...']);spawnParticles(cx*TILE+16,cy*TILE+16,'#00e0ff',20);return;}}
+for(const[cx,cy]of ck){if(m.data[cy]&&m.data[cy][cx]===TILES.SEALED_DOOR&&player.sealCount>=3){showEnding();return;}}}
+function showDialog(sp,msgs,cb){dialogActive=true;currentDialog=msgs;dialogIndex=0;dialogCharIndex=0;if(cb)dialogCallback=cb;document.getElementById('dialog-speaker').textContent=sp;document.getElementById('dialog-box').style.display='block';}
+function showEnding(){gameEnded=true;const el=Math.floor((Date.now()-startTime)/1000);stats.cleared=true;checkAchievements();document.getElementById('end-time').textContent=`${Math.floor(el/60)}:${(el%60).toString().padStart(2,'0')}`;document.getElementById('end-quiz').textContent=stats.qc;document.getElementById('end-maps').textContent=player.visitedMaps.size;document.getElementById('end-level').textContent=player.level;const es=document.getElementById('ending-screen');es.style.display='flex';es.style.animation='fadeIn 2s';}
+function transitionMap(d){if(doorCooldown)return;if(d.requireKey&&!hasKey(d.requireKey)){showDialog('시스템',[`🔒 ${d.requireKey}이(가) 필요해!`]);return;}doorCooldown=true;const o=document.getElementById('transition-overlay');o.style.display='block';o.style.animation='none';o.offsetHeight;o.style.animation='transitionFade 0.6s';setTimeout(()=>loadMap(d.target,d.spawnX,d.spawnY),300);setTimeout(()=>o.style.display='none',600);}
+
+// ── 렌더링 ──
+function drawTile(x,y,type){const px=x*TILE,py=y*TILE,t=animTimer,th=currentTheme;ctx.fillStyle=th.floor;ctx.fillRect(px,py,TILE,TILE);
+switch(type){
+case TILES.WALL:ctx.fillStyle=th.wall;ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='rgba(255,255,255,0.05)';ctx.fillRect(px+2,py+2,12,12);ctx.fillRect(px+16,py+16,14,14);break;
+case TILES.WATER:ctx.fillStyle=th.water;ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='rgba(100,180,255,0.4)';for(let i=0;i<3;i++){const w=Math.sin(t*0.05+x+i*2)*3;ctx.fillRect(px+4+i*8,py+12+w,8,2);}break;
+case TILES.LAVA:ctx.fillStyle='#4a0800';ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle=`rgba(255,80,0,${Math.sin(t*0.06+x+y)*0.2+0.5})`;ctx.fillRect(px,py,TILE,TILE);break;
+case TILES.ICE:ctx.fillStyle='#a0d8f0';ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='rgba(255,255,255,0.2)';ctx.fillRect(px+4,py+4,8,3);ctx.fillRect(px+18,py+20,10,3);break;
+case TILES.FLOWER:ctx.fillStyle='#2a5a20';ctx.fillRect(px+14,py+18,4,12);const fc=['#ff6090','#ffaa40','#ff80ff','#60d0ff'];ctx.fillStyle=fc[(x+y)%4];ctx.fillRect(px+10,py+10,12,10);break;
+case TILES.DOOR:const dg=Math.sin(t*0.06)*0.3+0.7;ctx.fillStyle=`rgba(0,200,255,${dg})`;ctx.fillRect(px+8,py+4,16,24);ctx.fillStyle='#fff';ctx.fillRect(px+12,py+8,8,16);break;
+case TILES.SAVE:const sp=Math.sin(t*0.08)*0.4+0.6;ctx.fillStyle=`rgba(0,200,255,${sp})`;ctx.fillRect(px+12,py+6,8,20);ctx.fillRect(px+6,py+12,20,8);ctx.fillStyle='#fff';ctx.fillRect(px+14,py+14,4,4);break;
+case TILES.TREE:ctx.fillStyle='#3a2020';ctx.fillRect(px+12,py+18,8,14);ctx.fillStyle='#1a4a1a';ctx.fillRect(px+4,py+2,24,18);break;
+case TILES.ENEMY:const ep=Math.sin(t*0.1)*0.3+0.5;ctx.fillStyle=`rgba(255,50,50,${ep})`;ctx.fillRect(px+10,py+8,12,16);break;
+case TILES.SEAL:const slp=Math.sin(t*0.06)*0.4+0.6;const mp=maps[currentMap];const sd=mp.seals?mp.seals.find(s=>s.x===x&&s.y===y):null;if(sd&&sd.activated){ctx.fillStyle=`rgba(0,200,255,${slp})`;ctx.fillRect(px+4,py+4,24,24);ctx.fillStyle='#fff';ctx.fillRect(px+12,py+12,8,8);}else{ctx.fillStyle=`rgba(100,0,150,${slp*0.5})`;ctx.fillRect(px+6,py+6,20,20);}break;
+case TILES.SEALED_DOOR:if(player.sealCount>=3){ctx.fillStyle=`rgba(0,200,255,${Math.sin(t*0.06)*0.3+0.7})`;ctx.fillRect(px+8,py+4,16,24);}else{ctx.fillStyle='#2a1040';ctx.fillRect(px+4,py+2,24,28);ctx.fillStyle=`rgba(255,0,100,${Math.sin(t*0.04)*0.2+0.5})`;ctx.fillRect(px+12,py+14,8,6);}break;
+case TILES.BOOKSHELF:ctx.fillStyle='#5a3a10';ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='#8a6020';ctx.fillRect(px+2,py+2,TILE-4,8);ctx.fillRect(px+2,py+14,TILE-4,8);const bc=['#c04040','#4040c0','#40a040','#c0a040'];for(let i=0;i<4;i++){ctx.fillStyle=bc[i];ctx.fillRect(px+4+i*7,py+3,5,6);}break;
+case TILES.TRAP:if(hasBuff('reveal')){ctx.fillStyle=`rgba(255,0,0,${Math.sin(t*0.1)*0.3+0.4})`;ctx.fillRect(px+10,py+10,12,12);}break;
+}
+if(type===TILES.FLOOR||type===TILES.TRAP){ctx.strokeStyle='rgba(255,255,255,0.03)';ctx.strokeRect(px,py,TILE,TILE);}}
+function drawChest(c){const px=c.x*TILE,py=c.y*TILE;if(c.opened){ctx.fillStyle='#665533';ctx.fillRect(px+6,py+10,20,14);}else{const b=Math.sin(animTimer*0.06)*1;ctx.fillStyle='#cc9933';ctx.fillRect(px+6,py+6+b,20,18);ctx.fillStyle='#ffdd44';ctx.fillRect(px+14,py+12+b,4,4);}}
+function drawNPC(n){const px=n.x*TILE,py=n.y*TILE,b=Math.sin(animTimer*0.04+n.x)*2;ctx.fillStyle=n.color;ctx.fillRect(px+8,py+10+b,16,18);ctx.fillRect(px+6,py+2+b,20,14);ctx.fillStyle='#000';ctx.fillRect(px+10,py+8+b,4,4);ctx.fillRect(px+18,py+8+b,4,4);ctx.fillStyle='#fff';ctx.fillRect(px+11,py+9+b,2,2);ctx.fillRect(px+19,py+9+b,2,2);ctx.fillStyle='rgba(0,0,0,0.6)';ctx.font='8px "Press Start 2P"';const nw=ctx.measureText(n.name).width;ctx.fillRect(px+16-nw/2-2,py-8,nw+4,12);ctx.fillStyle=n.color;ctx.fillText(n.name,px+16-nw/2,py);}
+function drawPlayer(){const px=player.px,py=player.py,b=player.moving?Math.sin(animTimer*0.15)*2:0;if(player.iframeTick>0&&Math.floor(animTimer/4)%2===0)return;ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(px+6,py+26,20,4);ctx.fillStyle='#4040c0';ctx.fillRect(px+8,py+12+b,16,16);ctx.fillStyle='#c09060';ctx.fillRect(px+6,py+2+b,20,14);ctx.fillStyle='#604020';ctx.fillRect(px+4,py+b,24,8);ctx.fillStyle='#000';if(player.dir==='left'){ctx.fillRect(px+9,py+8+b,4,4);ctx.fillRect(px+16,py+8+b,4,4);}else if(player.dir==='right'){ctx.fillRect(px+12,py+8+b,4,4);ctx.fillRect(px+19,py+8+b,4,4);}else if(player.dir==='up'){ctx.fillStyle='#604020';ctx.fillRect(px+6,py+2+b,20,14);}else{ctx.fillRect(px+10,py+8+b,4,4);ctx.fillRect(px+18,py+8+b,4,4);ctx.fillStyle='#fff';ctx.fillRect(px+11,py+9+b,2,2);ctx.fillRect(px+19,py+9+b,2,2);}ctx.fillStyle='#302060';ctx.fillRect(px+8,py+24+b,7,6);ctx.fillRect(px+17,py+24+b,7,6);}
+function drawParticles(){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=0.05;p.life--;ctx.fillStyle=p.color;ctx.globalAlpha=p.life/p.maxLife;ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);ctx.globalAlpha=1;if(p.life<=0)particles.splice(i,1);}}
+function drawMinimap(){const m=maps[currentMap],mw=minimapCanvas.width,mh=minimapCanvas.height,tw=mw/COLS,th=mh/ROWS;minimapCtx.fillStyle='#000';minimapCtx.fillRect(0,0,mw,mh);for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){const t=m.data[y][x];if(t===TILES.WALL||t===TILES.BOOKSHELF)minimapCtx.fillStyle=currentTheme.wall;else if(t===TILES.LAVA)minimapCtx.fillStyle='#ff4400';else if(t===TILES.ICE)minimapCtx.fillStyle='#a0d8f0';else if(t===TILES.DOOR)minimapCtx.fillStyle='#ffaa00';else if(t===TILES.SEAL)minimapCtx.fillStyle='#8800cc';else minimapCtx.fillStyle=currentTheme.floor;minimapCtx.fillRect(x*tw,y*th,tw,th);}minimapCtx.fillStyle='#ff0';minimapCtx.fillRect(player.x*tw,player.y*th,tw+1,th+1);}
+
+function update(){if(!gameStarted||dialogActive||inventoryOpen||codexOpen||quizOpen||gameEnded)return;if(player.iframeTick>0)player.iframeTick--;updateBuffs();const m=maps[currentMap];
+if(player.sliding){let dx=0,dy=0;if(player.slideDir==='up')dy=-1;if(player.slideDir==='down')dy=1;if(player.slideDir==='left')dx=-1;if(player.slideDir==='right')dx=1;if(isBlocked(currentMap,player.x+dx,player.y+dy))player.sliding=false;else{player.px+=dx*4;player.py+=dy*4;player.x=Math.round(player.px/TILE);player.y=Math.round(player.py/TILE);if(m.data[player.y]&&m.data[player.y][player.x]!==TILES.ICE)player.sliding=false;}checkDoors(m);return;}
+let dx=0,dy=0;const sp=keys['shift']?SPRINT_MULT:1;const sm=hasBuff('speedUp')?player.buffs.speedUp.value:1;const sl=hasBuff('slow')?(1-player.buffs.slow.value):1;
+let u=keys['arrowup']||keys['w']||keys['up'],d=keys['arrowdown']||keys['s']||keys['down'],l=keys['arrowleft']||keys['a']||keys['left'],r=keys['arrowright']||keys['d']||keys['right'];
+if(hasBuff('confusion')){[u,d]=[d,u];[l,r]=[r,l];}
+if(u){dy=-1;player.dir='up';}if(d){dy=1;player.dir='down';}if(l){dx=-1;player.dir='left';}if(r){dx=1;player.dir='right';}
+player.moving=(dx!==0||dy!==0);
+if(player.moving){const spd=SPEED*sp*sm*sl;
+if(dx!==0){const cx=Math.round((player.px+dx*spd)/TILE);if(!isBlocked(currentMap,cx,player.y)){player.px+=dx*spd;player.x=Math.round(player.px/TILE);}}
+if(dy!==0){const cy=Math.round((player.py+dy*spd)/TILE);if(!isBlocked(currentMap,player.x,cy)){player.py+=dy*spd;player.y=Math.round(player.py/TILE);}}
+const ct=m.data[player.y]?m.data[player.y][player.x]:-1;
+if(ct===TILES.LAVA)takeDamage(10);
+if(ct===TILES.ENEMY){const ed=(m.enemies||[]).find(e=>e.x===player.x&&e.y===player.y);takeDamage(ed?ed.damage:15);}
+if(ct===TILES.TRAP){const td=(m.traps||[]).find(t=>t.x===player.x&&t.y===player.y);if(td)triggerTrap(td.type);}
+if(ct===TILES.ICE){player.sliding=true;player.slideDir=player.dir;player.px=player.x*TILE;player.py=player.y*TILE;}
+checkDoors(m);if(keys['shift']&&Math.random()<0.3)spawnParticles(player.px+16,player.py+30,'rgba(0,150,255,0.5)',1);}}
+function checkDoors(m){let on=false;for(const d of(m.doors||[])){if(player.x===d.x&&player.y===d.y){on=true;if(!doorCooldown){transitionMap(d);return;}}}if(!on&&doorCooldown)doorCooldown=false;}
+function render(){if(gameEnded)return;const m=maps[currentMap];ctx.fillStyle='#0e0e1a';ctx.fillRect(0,0,640,480);for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)drawTile(x,y,m.data[y][x]);for(const c of(m.chests||[]))drawChest(c);for(const n of(m.npcs||[]))drawNPC(n);drawPlayer();drawParticles();
+if(dialogActive&&currentDialog){dialogTimer++;if(dialogTimer%2===0&&dialogCharIndex<currentDialog[dialogIndex].length)dialogCharIndex++;document.getElementById('dialog-text').textContent=currentDialog[dialogIndex].substring(0,dialogCharIndex);}drawMinimap();}
+function gameLoop(){animTimer++;update();render();requestAnimationFrame(gameLoop);}
+loadMap('m1');gameLoop();
+</script>
+</body>
+</html>
